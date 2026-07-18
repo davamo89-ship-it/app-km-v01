@@ -1,0 +1,294 @@
+(() => {
+  'use strict';
+
+  const app = document.getElementById('app');
+  const state = {
+    screen: 'splash',
+    role: localStorage.getItem('appkm_role') || 'athlete',
+    nav: 'home',
+    points: Number(localStorage.getItem('appkm_points') || 2350),
+    km: Number(localStorage.getItem('appkm_km') || 128),
+    strava: localStorage.getItem('appkm_strava') === 'true',
+    selectedRole: 'athlete'
+  };
+
+  const users = {
+    'atleta@appkm.com': { password: '123456', role: 'athlete', name: 'David' },
+    'comercio@appkm.com': { password: '123456', role: 'merchant', name: 'Comercio KM' },
+    'admin@appkm.com': { password: '123456', role: 'admin', name: 'Administrador' }
+  };
+
+  function save() {
+    localStorage.setItem('appkm_role', state.role);
+    localStorage.setItem('appkm_points', String(state.points));
+    localStorage.setItem('appkm_km', String(state.km));
+    localStorage.setItem('appkm_strava', String(state.strava));
+  }
+
+  function toast(message) {
+    const old = document.querySelector('.toast');
+    if (old) old.remove();
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = message;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 2600);
+  }
+
+  function render() {
+    const views = {
+      splash: splashView,
+      login: loginView,
+      register: registerView,
+      recover: recoverView,
+      roles: roleView,
+      athlete: athleteView,
+      merchant: merchantView,
+      admin: adminView
+    };
+    app.innerHTML = (views[state.screen] || loginView)();
+    bindEvents();
+  }
+
+  function splashView() {
+    setTimeout(() => {
+      if (state.screen === 'splash') { state.screen = 'login'; render(); }
+    }, 1400);
+    return `
+      <main class="screen center splash">
+        <div class="splash-mark"><div class="logo"><span>K</span>M</div></div>
+        <div class="eyebrow">Muévete. Suma. Canjea.</div>
+        <h1>App KM</h1>
+        <p>Convierte tus kilómetros en beneficios.</p>
+      </main>`;
+  }
+
+  function loginView() {
+    return `
+      <main class="screen center">
+        <div class="logo"><span>K</span>M</div>
+        <div class="eyebrow">Bienvenido</div>
+        <h1>Inicia sesión</h1>
+        <p>Accede a tus kilómetros, puntos y recompensas.</p>
+        <form id="loginForm" class="stack" autocomplete="off">
+          <div class="field"><label>Correo electrónico</label><input id="email" type="email" placeholder="atleta@appkm.com" required></div>
+          <div class="field"><label>Contraseña</label><input id="password" type="password" placeholder="123456" required></div>
+          <div id="loginError" class="alert hidden"></div>
+          <button class="btn" type="submit">Iniciar sesión</button>
+          <button class="btn google" type="button" data-demo="google">Continuar con Google</button>
+          <button class="btn strava" type="button" data-demo="strava">Continuar con Strava</button>
+          <div class="divider">o</div>
+          <button class="btn secondary" type="button" data-screen="roles">Entrar en modo demostración</button>
+          <div class="row between small"><button class="link" type="button" data-screen="register">Crear cuenta</button><button class="link" type="button" data-screen="recover">Recuperar contraseña</button></div>
+        </form>
+      </main>`;
+  }
+
+  function registerView() {
+    return `
+      <main class="screen center">
+        <button class="link" data-screen="login">← Volver</button>
+        <div class="eyebrow">Nuevo atleta</div><h1>Crea tu cuenta</h1>
+        <form id="registerForm" class="stack">
+          <div class="field"><label>Nombre</label><input required placeholder="David Rodríguez"></div>
+          <div class="field"><label>Correo</label><input type="email" required placeholder="correo@ejemplo.com"></div>
+          <div class="field"><label>Contraseña</label><input type="password" required minlength="6"></div>
+          <button class="btn" type="submit">Registrar cuenta</button>
+        </form>
+      </main>`;
+  }
+
+  function recoverView() {
+    return `
+      <main class="screen center">
+        <button class="link" data-screen="login">← Volver</button>
+        <div class="eyebrow">Recuperación</div><h1>¿Olvidaste tu contraseña?</h1>
+        <p>Escribe tu correo y simularemos el envío del enlace.</p>
+        <form id="recoverForm" class="stack">
+          <div class="field"><label>Correo</label><input type="email" required placeholder="correo@ejemplo.com"></div>
+          <button class="btn" type="submit">Enviar enlace</button>
+        </form>
+      </main>`;
+  }
+
+  function roleView() {
+    return `
+      <main class="screen center">
+        <div class="eyebrow">Modo demostración</div><h1>Selecciona un perfil</h1>
+        <p>Podrás volver y probar los otros roles.</p>
+        <div class="role-grid">
+          ${roleCard('athlete','🏃','Atleta','Sincroniza actividades, suma puntos y canjea recompensas.')}
+          ${roleCard('merchant','🏪','Comercio','Gestiona productos y valida canjes.')}
+          ${roleCard('admin','🛡️','Administrador','Controla usuarios, comercios, reglas y reportes.')}
+        </div>
+        <div style="height:16px"></div>
+        <button class="btn" id="enterRole">Continuar</button>
+        <button class="link" data-screen="login">Volver al login</button>
+      </main>`;
+  }
+
+  function roleCard(role, icon, title, text) {
+    return `<button class="role-card ${state.selectedRole===role?'selected':''}" data-role="${role}"><div class="row"><div class="icon">${icon}</div><div><strong>${title}</strong><span>${text}</span></div></div></button>`;
+  }
+
+  function athleteView() {
+    if (state.nav === 'store') return athleteStore();
+    if (state.nav === 'history') return athleteHistory();
+    if (state.nav === 'profile') return athleteProfile();
+    return `
+      <main class="screen nav-space">
+        ${topbar('Hola, David','Atleta')}
+        <section class="card hero-points"><small>Puntos disponibles</small><strong>${state.points.toLocaleString()}</strong><p>KM Points</p></section>
+        <div class="grid-2" style="margin-top:12px">
+          <section class="card metric"><small>Kilómetros</small><strong>${state.km}</strong><span class="badge">Este mes</span></section>
+          <section class="card metric"><small>Strava</small><strong style="font-size:18px">${state.strava?'Conectado':'Sin conectar'}</strong><button class="link" id="syncStrava">${state.strava?'Sincronizar':'Conectar'}</button></section>
+        </div>
+        <div class="section-title"><h2>Actividad reciente</h2><span class="badge">Hoy</span></div>
+        <section class="card activity"><div class="icon">🏃</div><div><strong>Carrera matutina</strong><small>10 km · 56 min</small></div><div class="points-positive">+100</div></section>
+        <div class="section-title"><h2>Desafío activo</h2><span class="badge">70%</span></div>
+        <section class="card stack"><div class="row between"><div><strong>Reto 50K</strong><p class="small">Completa 50 km este mes</p></div><div>35/50 km</div></div><div class="progress"><div style="width:70%"></div></div></section>
+        <div class="section-title"><h2>Recompensa destacada</h2><button class="link" data-nav="store">Ver tienda</button></div>
+        <section class="card product"><div class="product-image">🥤</div><div><strong>Batido deportivo</strong><p class="small">Healthy Point</p><span class="price">650 KM Points</span></div></section>
+      </main>${athleteNav('home')}`;
+  }
+
+  function athleteStore() {
+    return `
+      <main class="screen nav-space">${topbar('Tienda','Recompensas')}
+        <section class="card hero-points"><small>Tu saldo</small><strong>${state.points.toLocaleString()}</strong><p>KM Points disponibles</p></section>
+        <div class="section-title"><h2>Productos</h2><span class="badge">4 disponibles</span></div>
+        <div class="stack">
+          ${product('🥤','Batido deportivo','Healthy Point',650)}
+          ${product('🏋️','Entrada al gimnasio','To Gym',800)}
+          ${product('💆','Masaje relajante','Wellness Center',1200)}
+          ${product('🎽','Camiseta deportiva','Sport Market',1500)}
+        </div>
+      </main>${athleteNav('store')}`;
+  }
+
+  function product(icon, name, merchant, cost) {
+    return `<section class="card product"><div class="product-image">${icon}</div><div><strong>${name}</strong><p class="small">${merchant}</p><span class="price">${cost} puntos</span><div style="height:8px"></div><button class="btn small redeem" data-cost="${cost}" data-product="${name}">Canjear</button></div></section>`;
+  }
+
+  function athleteHistory() {
+    return `
+      <main class="screen nav-space">${topbar('Historial','Movimientos')}
+        <div class="stack">
+          ${movement('🏃','Carrera 10 km','Hoy · Strava','+100')}
+          ${movement('🎁','Canje: Batido deportivo','Ayer · Healthy Point','-650')}
+          ${movement('🚶','Caminata 5 km','15 julio · Strava','+40')}
+          ${movement('🚴','Ciclismo 25 km','12 julio · Strava','+75')}
+        </div>
+      </main>${athleteNav('history')}`;
+  }
+
+  function movement(icon,title,desc,value) {
+    return `<section class="card activity"><div class="icon">${icon}</div><div><strong>${title}</strong><small>${desc}</small></div><div class="points-positive">${value}</div></section>`;
+  }
+
+  function athleteProfile() {
+    return `
+      <main class="screen nav-space">${topbar('Mi perfil','Atleta')}
+        <section class="card stack"><div class="row"><div class="avatar">D</div><div><strong>David Rodríguez</strong><p class="small">atleta@appkm.com</p></div></div><div class="row between"><span>Estado Strava</span><span class="badge">${state.strava?'Conectado':'Pendiente'}</span></div><div class="row between"><span>Miembro desde</span><strong>2026</strong></div></section>
+        <div class="section-title"><h2>Configuración</h2></div>
+        <div class="stack"><button class="btn secondary" data-screen="roles">Cambiar rol de demostración</button><button class="btn secondary" id="logout">Cerrar sesión</button></div>
+      </main>${athleteNav('profile')}`;
+  }
+
+  function merchantView() {
+    return `
+      <main class="screen">
+        ${topbar('Hola, Comercio KM','Comercio')}
+        <section class="card" style="background:linear-gradient(135deg,#5227a8,#8b5cf6)"><small>Canjes hoy</small><strong style="font-size:42px;display:block">18</strong><p style="color:#e9ddff">7 pendientes por validar</p></section>
+        <div class="grid-2" style="margin-top:12px"><section class="card metric"><small>Productos</small><strong>12</strong></section><section class="card metric"><small>Puntos recibidos</small><strong>45,230</strong></section></div>
+        <div class="section-title"><h2>Acciones rápidas</h2></div>
+        <div class="stack"><button class="btn purple" id="validateQR">Validar código QR</button><button class="btn secondary" id="newProduct">Agregar producto</button></div>
+        <div class="section-title"><h2>Últimos canjes</h2></div>
+        <div class="stack">${movement('🥤','Batido deportivo','David · hace 10 min','500 pts')}${movement('🏋️','Entrada al gimnasio','Ana · hace 25 min','800 pts')}</div>
+        <div style="height:18px"></div><button class="btn secondary" data-screen="roles">Cambiar rol</button>
+      </main>`;
+  }
+
+  function adminView() {
+    return `
+      <main class="screen">
+        ${topbar('Panel administrador','Resumen general')}
+        <section class="card" style="background:linear-gradient(135deg,#1553b4,#2f80ed)"><small>Usuarios registrados</small><strong style="font-size:42px;display:block">1,250</strong><p style="color:#dceaff">+48 esta semana</p></section>
+        <div class="grid-2" style="margin-top:12px"><section class="card metric"><small>Atletas</small><strong>980</strong></section><section class="card metric"><small>Comercios</small><strong>120</strong></section><section class="card metric"><small>Canjes</small><strong>3,245</strong></section><section class="card metric"><small>Puntos activos</small><strong>245K</strong></section></div>
+        <div class="section-title"><h2>Gestión</h2></div>
+        <div class="stack"><button class="btn blue" data-admin="users">Gestionar usuarios</button><button class="btn secondary" data-admin="merchants">Gestionar comercios</button><button class="btn secondary" data-admin="rules">Reglas de puntos</button><button class="btn secondary" data-admin="reports">Ver reportes</button><button class="btn secondary" data-screen="roles">Cambiar rol</button></div>
+      </main>`;
+  }
+
+  function topbar(title, subtitle) {
+    return `<header class="topbar"><div><div class="eyebrow">${subtitle}</div><h2>${title}</h2></div><div class="avatar">KM</div></header>`;
+  }
+
+  function athleteNav(active) {
+    const items = [['home','⌂','Inicio'],['store','🛍','Tienda'],['history','≡','Historial'],['profile','●','Perfil']];
+    return `<nav class="bottom-nav">${items.map(([id,icon,label])=>`<button class="nav-btn ${active===id?'active':''}" data-nav="${id}"><span>${icon}</span><span>${label}</span></button>`).join('')}</nav>`;
+  }
+
+  function bindEvents() {
+    document.querySelectorAll('[data-screen]').forEach(el => el.addEventListener('click', () => { state.screen = el.dataset.screen; render(); }));
+    document.querySelectorAll('[data-role]').forEach(el => el.addEventListener('click', () => { state.selectedRole = el.dataset.role; render(); }));
+    document.querySelectorAll('[data-nav]').forEach(el => el.addEventListener('click', () => { state.nav = el.dataset.nav; render(); }));
+
+    const loginForm = document.getElementById('loginForm');
+    if (loginForm) loginForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const email = document.getElementById('email').value.trim().toLowerCase();
+      const password = document.getElementById('password').value;
+      const found = users[email];
+      if (!found || found.password !== password) {
+        const err = document.getElementById('loginError'); err.textContent = 'Credenciales inválidas. Usa una cuenta de prueba.'; err.classList.remove('hidden'); return;
+      }
+      enterRole(found.role);
+    });
+
+    const enterRoleBtn = document.getElementById('enterRole');
+    if (enterRoleBtn) enterRoleBtn.addEventListener('click', () => enterRole(state.selectedRole));
+
+    document.querySelectorAll('[data-demo]').forEach(el => el.addEventListener('click', () => {
+      state.screen = 'roles'; render(); toast(`${el.dataset.demo === 'strava' ? 'Strava' : 'Google'} simulado para esta versión.`);
+    }));
+
+    const registerForm = document.getElementById('registerForm');
+    if (registerForm) registerForm.addEventListener('submit', e => { e.preventDefault(); state.screen='roles'; render(); toast('Cuenta creada en modo demostración.'); });
+    const recoverForm = document.getElementById('recoverForm');
+    if (recoverForm) recoverForm.addEventListener('submit', e => { e.preventDefault(); state.screen='login'; render(); toast('Enlace de recuperación simulado.'); });
+
+    const sync = document.getElementById('syncStrava');
+    if (sync) sync.addEventListener('click', () => {
+      if (!state.strava) { state.strava = true; toast('Cuenta de Strava conectada en modo demostración.'); }
+      else { state.km += 10; state.points += 100; toast('Actividad sincronizada: +10 km y +100 puntos.'); }
+      save(); render();
+    });
+
+    document.querySelectorAll('.redeem').forEach(el => el.addEventListener('click', () => {
+      const cost = Number(el.dataset.cost);
+      if (state.points < cost) return toast('No tienes puntos suficientes.');
+      state.points -= cost; save(); render(); toast(`Canje generado: ${el.dataset.product}.`);
+    }));
+
+    const logout = document.getElementById('logout');
+    if (logout) logout.addEventListener('click', () => { state.screen='login'; render(); toast('Sesión cerrada.'); });
+    const validate = document.getElementById('validateQR');
+    if (validate) validate.addEventListener('click', () => toast('Canje KM-8F3A-9D21 validado correctamente.'));
+    const newProduct = document.getElementById('newProduct');
+    if (newProduct) newProduct.addEventListener('click', () => toast('Formulario de producto: previsto para V0.2.'));
+    document.querySelectorAll('[data-admin]').forEach(el => el.addEventListener('click', () => toast(`Módulo ${el.dataset.admin}: previsto para V0.2.`)));
+  }
+
+  function enterRole(role) {
+    state.role = role; state.nav='home';
+    state.screen = role === 'merchant' ? 'merchant' : role === 'admin' ? 'admin' : 'athlete';
+    save(); render();
+  }
+
+  window.addEventListener('error', event => {
+    app.innerHTML = `<main class="screen center"><h1>No se pudo cargar App KM</h1><p>${event.message || 'Error inesperado'}</p><button class="btn" onclick="location.reload()">Reintentar</button></main>`;
+  });
+
+  render();
+})();
