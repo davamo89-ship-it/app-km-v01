@@ -26,15 +26,46 @@ jobs:
       - name: Preparar archivos web
         run: |
           mkdir -p www
-          cp index.html www/index.html
+
           cp app.js www/app.js
           cp styles.css www/styles.css
 
+          cat > www/index.html <<'EOF'
+          <!doctype html>
+          <html lang="es">
+          <head>
+            <meta charset="utf-8">
+            <meta
+              name="viewport"
+              content="width=device-width, initial-scale=1, viewport-fit=cover"
+            >
+            <meta name="theme-color" content="#080d0b">
+            <title>App KM</title>
+            <link rel="stylesheet" href="styles.css">
+          </head>
+
+          <body>
+            <div
+              id="app"
+              class="app-shell"
+              aria-live="polite"
+            ></div>
+
+            <noscript>
+              App KM necesita JavaScript para funcionar.
+            </noscript>
+
+            <script src="app.js"></script>
+          </body>
+          </html>
+          EOF
+
       - name: Validar archivos web
         run: |
-          test -f www/index.html
-          test -f www/app.js
-          test -f www/styles.css
+          test -s www/index.html
+          test -s www/app.js
+          test -s www/styles.css
+          grep -q 'id="app"' www/index.html
 
       - name: Crear proyecto Android
         run: |
@@ -59,7 +90,9 @@ jobs:
         run: ./gradlew assembleDebug
 
       - name: Verificar APK
-        run: test -f android/app/build/outputs/apk/debug/app-debug.apk
+        run: |
+          test -f android/app/build/outputs/apk/debug/app-debug.apk
+          ls -lh android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Guardar APK
         uses: actions/upload-artifact@v4
