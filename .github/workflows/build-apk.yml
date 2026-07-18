@@ -17,20 +17,30 @@ jobs:
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           package-manager-cache: false
 
       - name: Instalar dependencias
         run: npm install
 
+      - name: Preparar archivos web
+        run: |
+          mkdir -p www
+          cp index.html www/index.html
+          cp app.js www/app.js
+          cp styles.css www/styles.css
+
       - name: Validar archivos web
         run: |
           test -f www/index.html
-          test -f www/styles.css
           test -f www/app.js
+          test -f www/styles.css
 
       - name: Crear proyecto Android
-        run: npx cap add android
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
 
       - name: Sincronizar aplicación
         run: npx cap sync android
@@ -40,7 +50,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
 
       - name: Dar permisos a Gradle
         run: chmod +x android/gradlew
@@ -52,10 +61,9 @@ jobs:
       - name: Verificar APK
         run: test -f android/app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Publicar APK
+      - name: Guardar APK
         uses: actions/upload-artifact@v4
         with:
           name: App-KM-V0.1-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
           retention-days: 30
